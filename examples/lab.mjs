@@ -7,6 +7,7 @@ export const primary = '2001:db8:10::/64';
 export const secondary = '2001:db8:20::/64';
 export const terminal = '2001:db8:10::20';
 export const gatewayMAC = '02:00:00:00:00:01';
+export const backupMAC = '02:00:00:00:00:02';
 export const terminalMAC = '02:00:00:00:00:20';
 export const unknownMAC = '02:00:00:00:00:77';
 
@@ -35,6 +36,28 @@ export function policy(revision = 'base', from = 0) {
   };
 }
 
+export function dualPolicy(revision = 'dual', from = 0) {
+  return {
+    id: revision, activeFrom: stamp(from),
+    sites: [{
+      id: 'town-east',
+      segments: [{
+        id: 'counter', requireDefault: true, heartbeatSeconds: 45,
+        prefixes: [{ cidr: primary, autonomous: true, required: true }],
+        routers: [
+          { id: 'rt-main', port: 'uplink', address: 'fe80::1', mac: gatewayMAC, default: true, prefixes: [primary] },
+          { id: 'rt-backup', port: 'uplink', address: 'fe80::2', mac: backupMAC, default: true, prefixes: [primary] },
+        ],
+        collectors: [
+          { id: 'mirror', ports: ['uplink', 'terminal'], kinds: ['advertisement', 'neighbor', 'heartbeat'], maxAgeSeconds: 120 },
+          { id: 'reviewer', ports: ['uplink', 'terminal'], kinds: ['advertisement', 'neighbor', 'heartbeat'], maxAgeSeconds: 120 },
+        ],
+        neighbors: [{ id: 'console', address: terminal, mac: terminalMAC, port: 'terminal', required: true }],
+      }],
+    }],
+  };
+}
+
 export function prefix(properties = {}) {
   return { prefix: primary, validSeconds: 100, preferredSeconds: 60, autonomous: true, onLink: true, ...properties };
 }
@@ -46,6 +69,20 @@ function assembly(id, second, port, kind, body, meta) {
 export function router(id, second, body = {}, meta = {}) {
   return assembly(id, second, 'uplink', 'advertisement', {
     source: 'fe80::1', mac: gatewayMAC, hopLimit: 255, routerSeconds: 60, preference: 'medium',
+    prefixes: [prefix()], ...body,
+  }, meta);
+}
+
+export function uplink(id, second, body = {}, meta = {}) {
+  return assembly(id, second, 'uplink', 'advertisement', {
+    source: 'fe80::1', mac: gatewayMAC, hopLimit: 255, routerSeconds: 60, preference: 'high',
+    prefixes: [prefix()], ...body,
+  }, meta);
+}
+
+export function spare(id, second, body = {}, meta = {}) {
+  return assembly(id, second, 'uplink', 'advertisement', {
+    source: 'fe80::2', mac: backupMAC, hopLimit: 255, routerSeconds: 60, preference: 'medium',
     prefixes: [prefix()], ...body,
   }, meta);
 }

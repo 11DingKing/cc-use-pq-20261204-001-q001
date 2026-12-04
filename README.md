@@ -24,3 +24,13 @@
 - `proposal` 使用 `id`、`operator`、`expectedPolicy` 与完整 `candidate` 预览政策影响。另一位操作员使用 `review`，提交 `id`、`operator`、`decision`（approve 或 reject）及预览 `digest`。政策不能追溯生效。影响被新来件改变时，旧批准不成立。预览仅用于比较，正式新政策需要重新取证。
 - `incident` 使用 `id`、`scope`、异常的 `code`、`key`、`owner` 和 `operator` 登记实际发现。`incident-resolve` 使用 `id`、`operator`、`decision`（recovered 或 closed）与 `note`。确认恢复要求网段现行就绪并有登记以后采集的业务证据。closed 只记录办结理由。`proposal-status` 和 `incident-status` 按编号查询。
 - `audit` 支持 `kind`、`after`、`limit` 与独立保存的 `anchor`。锚点包含 `sequence` 和 `digest`。`verify` 使用原始办理重放比对事件和物化数据，可带锚点检验日志是否被截短或改写。
+
+## 终端组主备
+
+共用两台路由器的网段上，柜面与自助终端可以分别登记主备承诺，各自独立办理切换与恢复，互不影响。
+
+- `group` 登记终端组：`id`、`scope`、`operator`、主路 `primary`、备路 `backup` 与 `confirmBackup`。主备必须是现行政策中不同的登记路由器，且都获准提供默认路由。`confirmBackup` 为真的组（如自助终端）切到备路前需另一位操作员确认；为假的组（如柜面）办理后立即使用备路。
+- `switchover` 使用 `id`、`group`、`operator` 办理切换。工具按主路现行证据给出不同依据：`primary_silent`（主路未看到新通告）、`primary_withdrawn`（主路明确撤回默认路由）、`primary_noncompliant`（仍有通告但现行证据不符合要求）。主路证据健康或备路当前无合规通告时拒办。
+- `switchover-confirm` 使用 `id`、`group`、待确认的 `switch` 编号和 `operator` 确认切换，确认人不能是切换办理人。
+- `recovery` 使用 `id`、`group`、`operator` 办理恢复。主路须凭切换生效之后采集的新观察恢复合规；切换前采集、之后晚到的旧主路材料不能重新接手。一组恢复后，仍在备路的另一组继续按自己的承诺办理。
+- `group-status` 使用 `id`（可选 `reference`）读取终端组现行承诺：实际能够继续使用的路由及其当前可用性、本次切换的依据与证据、接下来需要补的事项（`confirm_backup` 待确认、`backup_evidence` 待补备路证据、`primary_refresh` 待主路新通告、`file_recovery` 可办理恢复、`file_switchover` 可办理切换）。
